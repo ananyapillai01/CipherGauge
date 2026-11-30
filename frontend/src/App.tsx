@@ -26,12 +26,55 @@ type Analysis = {
   recommendations: string[]
 }
 
+type BreachResult = {
+  checked: boolean
+  exposed: boolean
+  exposure_count: number
+}
+
+type HistoryResult = {
+  checked: boolean
+  reused: boolean
+  message: string
+}
+
+type HistoryClearResult = {
+  cleared: boolean
+  deleted_count: number
+}
+
 function App() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
   const [error, setError] = useState('')
+
+  const [breachResult, setBreachResult] = useState<BreachResult | null>(null)
+  const [checkingBreach, setCheckingBreach] = useState(false)
+  const [breachError, setBreachError] = useState('')
+
+    const [historyEnabled, setHistoryEnabled] = useState(
+      () => localStorage.getItem('ciphergauge-history-enabled') === 'true',
+    )
+
+    const [profileId] = useState(() => {
+      const savedId = localStorage.getItem('ciphergauge-profile-id')
+
+      if (savedId) return savedId
+
+      const newId = crypto.randomUUID()
+      localStorage.setItem('ciphergauge-profile-id', newId)
+
+      return newId
+    })
+
+    const [historyResult, setHistoryResult] =
+      useState<HistoryResult | null>(null)
+
+    const [historyChecking, setHistoryChecking] = useState(false)
+    const [historyError, setHistoryError] = useState('')
+    const [historyNotice, setHistoryNotice] = useState('')
 
   const [length, setLength] = useState(16)
   const [generatedPassword, setGeneratedPassword] = useState('')
@@ -47,6 +90,9 @@ function App() {
     setAnalyzing(true)
     setError('')
     setAnalysis(null)
+    setHistoryResult(null)
+    setHistoryError('')
+    setHistoryNotice('')
 
     try {
       const response = await fetch(`${API}/api/analyze`, {
@@ -61,7 +107,44 @@ function App() {
         throw new Error(data.detail || 'Analysis failed.')
       }
 
-      setAnalysis(data)
+            setAnalysis(data)
+
+      if (historyEnabled) {
+        setHistoryChecking(true)
+
+        try {
+          const historyResponse = await fetch(
+            `${API}/api/history/check`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                profile_id: profileId,
+                password,
+              }),
+              cache: 'no-store',
+            },
+          )
+
+          const historyData = await historyResponse.json()
+
+          if (!historyResponse.ok) {
+            throw new Error(
+              historyData.detail || 'Password history check failed.',
+            )
+          }
+
+          setHistoryResult(historyData)
+        } catch (err) {
+          setHistoryError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to check password history.',
+          )
+        } finally {
+          setHistoryChecking(false)
+        }
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -70,6 +153,91 @@ function App() {
       )
     } finally {
       setAnalyzing(false)
+    }
+  }
+
+
+async function handleBreachCheck() {
+  if (!password) return
+
+  setCheckingBreach(true)
+  setBreachResult(null)
+  setBreachError('')
+
+  try {
+    const response = await fetch(`${API}/api/breach-check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+      cache: 'no-store',
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.detail || 'Breach check failed.')
+    }
+
+    setBreachResult(data)
+  } catch (err) {
+    setBreachError(
+      err instanceof Error
+        ? err.message
+        : 'Unable to complete the breach check.',
+    )
+  } finally {
+    setCheckingBreach(false)
+  }
+}
+
+  function handleHistoryToggle(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const enabled = event.target.checked
+
+    setHistoryEnabled(enabled)
+    localStorage.setItem(
+      'ciphergauge-history-enabled',
+      String(enabled),
+    )
+
+    setHistoryResult(null)
+    setHistoryError('')
+    setHistoryNotice('')
+  }
+
+
+  async function handleClearHistory() {
+    setHistoryError('')
+    setHistoryNotice('')
+
+    try {
+      const response = await fetch(
+        `${API}/api/history/clear`,
+        {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profile_id: profileId }),
+          cache: 'no-store',
+        },
+      )
+
+      const data: HistoryClearResult = await response.json()
+
+      if (!response.ok) {
+        throw new Error('Unable to clear password history.')
+      }
+
+      setHistoryResult(null)
+      setHistoryNotice(
+        `${data.deleted_count} saved password entries cleared.`,
+      )
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to clear password history.',
+      )
     }
   }
 
@@ -167,7 +335,10 @@ function App() {
                 setPassword(event.target.value)
                 setAnalysis(null)
                 setError('')
+                setBreachResult(null)
+                setBreachError('')
               }}
+
               onKeyDown={(event) => {
                 if (event.key === 'Enter') handleAnalyze()
               }}
@@ -200,8 +371,137 @@ function App() {
             <span>↗</span>
           </button>
 
+          <button
+            className="breach-button"
+            onClick={handleBreachCheck}
+            disabled={checkingBreach || !password}
+          >
+            {checkingBreach ? 'CHECKING BREACH DATABASE...' : 'CHECK BREACH EXPOSURE'}
+          </button>
+
+          <p className="privacy-note">
+            Uses Have I Been Pwned's k-anonymity protocol.
+            Only the first five characters of the SHA-1 hash
+            are sent to the breach database.
+          </p>
+
+                    <div className="history-settings">
+            <label className="history-toggle">
+              <input
+                type="checkbox"
+                checked={historyEnabled}
+                onChange={handleHistoryToggle}
+              />
+              <span>Enable password reuse detection</span>
+            </label>
+
+            <p className="privacy-note">
+              When enabled, CipherGauge checks passwords against
+              your local password history. Only Argon2id hashes
+              are stored in the SQLite database.
+            </p>
+
+            {historyEnabled && (
+              <button
+                className="clear-history-button"
+                type="button"
+                onClick={handleClearHistory}
+                disabled={historyChecking}
+              >
+                CLEAR SAVED PASSWORD HISTORY
+              </button>
+            )}
+
+            {historyNotice && (
+              <p className="history-notice" role="status">
+                {historyNotice}
+              </p>
+            )}
+
+            {historyError && (
+              <p className="error-message" role="alert">
+                {historyError}
+              </p>
+            )}
+          </div>
+
+          {breachError && (
+            <p className="error-message" role="alert">
+              {breachError}
+            </p>
+          )}
+
+                  {historyChecking && (
+          <div className="history-result">
+            Checking saved password history...
+          </div>
+        )}
+
+        {historyResult && (
+          <div
+            className={`history-result ${
+              historyResult.reused
+                ? 'history-reused'
+                : 'history-new'
+            }`}
+            role="status"
+          >
+            <span className="field-label">
+              PASSWORD HISTORY ASSESSMENT
+            </span>
+
+            <h3>
+              {historyResult.reused
+                ? 'Previously used password detected'
+                : 'No previous use detected'}
+            </h3>
+
+            <p>
+              {historyResult.reused
+                ? 'This password matches an entry in your saved history. Choose a new, unique password.'
+                : 'This password has not appeared in your saved password history.'}
+            </p>
+          </div>
+        )}
+
           {error && <p className="error-message">{error}</p>}
         </div>
+
+        
+        {breachResult && (
+          <div
+            className={`breach-result ${
+              breachResult.exposed ? 'breach-found' : 'breach-clear'
+            }`}
+            role="status"
+          >
+            <span className="field-label">BREACH DATABASE ASSESSMENT</span>
+
+            <h3>
+              {breachResult.exposed
+                ? 'Password found in known breaches'
+                : 'No breach match found'}
+            </h3>
+
+            {breachResult.exposed ? (
+              <p>
+                This password has appeared in known data breaches{' '}
+                <strong>
+                  {breachResult.exposure_count.toLocaleString('en-IN')}
+                </strong>{' '}
+                times. Stop using it and replace it on every account
+                where it appears.
+              </p>
+            ) : (
+              <p>
+                No matching entry was found in the HIBP Pwned Passwords
+                database. This does not guarantee that the password is safe
+                or has never been exposed.
+              </p>
+            )}
+          </div>
+        )}
+
 
         {analysis && (
           <div className="results">

@@ -539,3 +539,135 @@
     font-size: 17px;
   }
 }
+
+
+.breach-button {
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px 17px;
+  background: transparent;
+  color: #a9ed8b;
+  border: 1px solid #59744f;
+  border-radius: 4px;
+  font: 500 11px 'DM Mono', monospace;
+  letter-spacing: 1px;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.breach-button:hover:not(:disabled) {
+  background: #202b21;
+  border-color: #a9ed8b;
+}
+
+.breach-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.privacy-note {
+  color: #849286;
+  font-size: 11px;
+  line-height: 1.7;
+  margin: 12px 0 0;
+}
+
+.breach-result {
+  margin-top: 15px;
+  padding: 24px;
+  border: 1px solid #39473b;
+  border-radius: 8px;
+  background: #171e19;
+}
+
+.breach-result h3 {
+  margin: 5px 0 10px;
+  font-size: 19px;
+}
+
+.breach-result p {
+  color: #aab7ac;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.breach-found {
+  border-color: #8b5151;
+}
+
+.breach-found h3 {
+  color: #ff9292;
+}
+
+.breach-clear {
+  border-color: #59744f;
+}
+
+.breach-clear h3 {
+  color: #a9ed8b;
+}
+
+.history-settings {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color, #303b38);
+}
+
+.history-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.history-toggle input {
+  accent-color: #8ce6bb;
+  width: 16px;
+  height: 16px;
+}
+
+.clear-history-button {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid #53615b;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.clear-history-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.history-notice {
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+.history-result {
+  margin-top: 18px;
+  padding: 22px;
+  border: 1px solid #53615b;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.history-result h3 {
+  margin: 12px 0 8px;
+  font-size: 18px;
+}
+
+.history-result p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.history-reused {
+  border-color: #d18a63;
+}
+
+.history-new {
+  border-color: #75b99a;
+}
